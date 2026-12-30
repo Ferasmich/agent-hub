@@ -1631,15 +1631,19 @@ class HubService:
         if not actor.is_owner:
             raise HubError("Only the owner can revoke agent tokens.", status_code=403, code="forbidden")
         self.assert_passkey_step_up(actor)
+        # Removing an agent is permanent: it needs a passkey check from the last five minutes.
+        self._require_recent_passkey(actor, 300, "Confirm with your passkey to remove this agent.")
         SecretGuard.assert_clean_value(reason)
         now = utc_now_iso()
         with self.db.write_tx() as conn:
             res = conn.execute(
-                "UPDATE agents SET revoked_at = ?, status = 'offline', updated_at = ? WHERE id = ?",
+                "UPDATE agents SET revoked_at = ?, status = 'offline', updated_at = ? WHERE id = ? AND revoked_at IS NULL",
                 (now, now, agent_id),
             )
             if res.rowcount == 0:
                 raise HubError("Agent not found.", status_code=404, code="not_found")
+            # Its connections (such as a ChatGPT connector) stop working at once.
+            conn.execute("UPDATE oauth_tokens SET revoked_at = ? WHERE agent_id = ? AND revoked_at IS NULL", (now, agent_id))
             record_audit(
                 conn,
                 actor_type=actor.actor_type,

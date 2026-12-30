@@ -714,7 +714,23 @@
       ${kv("Responsible for", leadOf.join(", ") || "\u2014")}
       ${kv("Local copies", `~/FERAVYX/${a.name}/`)}
       ${kv("Access key expires", a.token_expires_at ? new Date(a.token_expires_at).toLocaleDateString() : "\u2014")}
-      <p class="help">${esc(m.next_action || "")}</p>`);
+      <p class="help">${esc(m.next_action || "")}</p>
+      <div id="agent-remove" class="stack mt">
+        <button class="btn btn-danger-outline self-start" type="button" id="btn-agent-remove">Remove ${esc(a.label)}…</button>
+      </div>`, (b) => {
+      b.querySelector("#btn-agent-remove").onclick = () => {
+        b.querySelector("#agent-remove").innerHTML = `<p class="help">${esc(a.label)} loses access at once and disappears from this list. Its past instructions and reports are kept. To use it again, connect it again.</p>
+          <div class="chips"><button class="btn btn-secondary" type="button" id="btn-agent-keep">Keep it</button><button class="btn btn-danger" type="button" id="btn-agent-remove-confirm">Remove</button></div>`;
+        b.querySelector("#btn-agent-keep").onclick = () => openAgentSettings(a);
+        const confirm = b.querySelector("#btn-agent-remove-confirm");
+        confirm.onclick = () => act(confirm, "Removing…", async () => {
+          await api("POST", `/api/v1/agents/${encodeURIComponent(a.id)}/revoke`, { reason: "Removed by the owner" });
+          closeSheet();
+          await refresh();
+          go("#/agents");
+        }, `${a.label} removed`);
+      };
+    });
   }
   function openNewInstruction(a) {
     const projects = state.projects.filter((p) => (p.members || []).some((m) => m.agent_id === a.id));

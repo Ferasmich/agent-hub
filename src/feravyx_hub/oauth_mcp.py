@@ -235,31 +235,56 @@ class OAuthMCPService:
             scope = str(row["scope"])
             label = str(row["label"] or client_id)
 
-            # Create dedicated isolated planner agent identity for this MCP connection (never owner creds!)
-            agent_id = f"agt_{uuid.uuid4().hex[:12]}"
-            agent_name = f"mcp_{client_id[-8:]}_{uuid.uuid4().hex[:6]}".lower()
-            placeholder_tok = generate_token("fha")
-            tok_exp = (now_dt + timedelta(days=30)).replace(microsecond=0).isoformat()
-            conn.execute(
+            # One planner identity per connected app (by its registered name): a reconnect replaces the earlier
+            # connection instead of adding another agent. Never owner credentials.
+            existing = conn.execute(
                 """
-                INSERT INTO agents (
-                    id, name, display_name, adapter_type, execution_mode, verified_live,
-                    status, capabilities_json, can_create_assignments, allowed_actions_json,
-                    token_hash, token_expires_at, disabled, metadata_json, created_at, updated_at
-                ) VALUES (?, ?, ?, 'mcp_oauth_client', 'real', 1, 'online', '["planning","mcp"]', 1, ?, ?, ?, 0, ?, ?, ?)
+                SELECT id FROM agents
+                WHERE adapter_type = 'mcp_oauth_client' AND revoked_at IS NULL
+                  AND json_extract(metadata_json, '$.label') = ?
+                ORDER BY created_at DESC LIMIT 1
                 """,
-                (
-                    agent_id,
-                    agent_name,
-                    f"MCP: {label}",
-                    json.dumps(list(PLANNER_ALLOWED_ACTIONS)),
-                    hash_token(placeholder_tok),
-                    tok_exp,
-                    json.dumps({"oauth_client_id": client_id, "label": label, "restricted": True}),
-                    now,
-                    now,
-                ),
-            )
+                (label,),
+            ).fetchone()
+            if existing:
+                agent_id = str(existing["id"])
+                # The new connection gets exactly the projects approved now; the old connection's tokens stop working.
+                conn.execute(
+                    "UPDATE oauth_tokens SET revoked_at = ? WHERE agent_id = ? AND revoked_at IS NULL", (now, agent_id)
+                )
+                conn.execute("DELETE FROM project_agents WHERE agent_id = ?", (agent_id,))
+                conn.execute(
+                    """
+                    UPDATE agents SET metadata_json = json_set(COALESCE(metadata_json, '{}'), '$.oauth_client_id', ?),
+                        status = 'online', updated_at = ? WHERE id = ?
+                    """,
+                    (client_id, now, agent_id),
+                )
+            else:
+                agent_id = f"agt_{uuid.uuid4().hex[:12]}"
+                agent_name = f"mcp_{client_id[-8:]}_{uuid.uuid4().hex[:6]}".lower()
+                placeholder_tok = generate_token("fha")
+                tok_exp = (now_dt + timedelta(days=30)).replace(microsecond=0).isoformat()
+                conn.execute(
+                    """
+                    INSERT INTO agents (
+                        id, name, display_name, adapter_type, execution_mode, verified_live,
+                        status, capabilities_json, can_create_assignments, allowed_actions_json,
+                        token_hash, token_expires_at, disabled, metadata_json, created_at, updated_at
+                    ) VALUES (?, ?, ?, 'mcp_oauth_client', 'real', 1, 'online', '["planning","mcp"]', 1, ?, ?, ?, 0, ?, ?, ?)
+                    """,
+                    (
+                        agent_id,
+                        agent_name,
+                        f"MCP: {label}",
+                        json.dumps(list(PLANNER_ALLOWED_ACTIONS)),
+                        hash_token(placeholder_tok),
+                        tok_exp,
+                        json.dumps({"oauth_client_id": client_id, "label": label, "restricted": True}),
+                        now,
+                        now,
+                    ),
+                )
             for pid in project_ids:
                 conn.execute(
                     """

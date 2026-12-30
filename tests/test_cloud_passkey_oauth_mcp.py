@@ -440,6 +440,45 @@ class CloudPasskeyAndOAuthMCPTests(unittest.TestCase):
         )
         self.assertEqual(st_gone, 401)
 
+        # Reconnecting the same app reuses its agent: no duplicate, and only the newly approved projects.
+        def agent_of(token: str) -> str:
+            actor = self.app.oauth_mcp.authenticate_mcp_token(token)
+            assert actor is not None
+            return actor.actor_id
+
+        with self.app.service.db.read() as conn:
+            web_agent = conn.execute(
+                "SELECT agent_id FROM oauth_tokens WHERE client_id = ? LIMIT 1", (cid2,)
+            ).fetchone()["agent_id"]
+            mcp_before = conn.execute("SELECT COUNT(*) FROM agents WHERE adapter_type = 'mcp_oauth_client'").fetchone()[0]
+        st_c3, c3, _ = self._req(
+            "POST", "/oauth/register",
+            {"client_name": "ChatGPT FERAVYX Web", "redirect_uris": ["https://chatgpt.com/connector_platform_oauth_redirect"]},
+        )
+        self.assertEqual(st_c3, 201)
+        tok_again = authorize_and_exchange(c3["client_id"], [self.proj_commerce["id"]], "FERAVYX Web")
+        self.assertEqual(agent_of(tok_again), web_agent)
+        with self.app.service.db.read() as conn:
+            mcp_after = conn.execute("SELECT COUNT(*) FROM agents WHERE adapter_type = 'mcp_oauth_client'").fetchone()[0]
+            projects = {r[0] for r in conn.execute("SELECT project_id FROM project_agents WHERE agent_id = ?", (web_agent,))}
+        self.assertEqual(mcp_after, mcp_before)
+        self.assertEqual(projects, {self.proj_commerce["id"]})
+
+        # Removing the agent needs a recent passkey check, and its connection stops working at once.
+        stale = Actor("owner", self.owner_id, "Owner", passkey_verified=True)  # signed in, but no recent check
+        with self.assertRaises(HubError):
+            self.app.service.revoke_agent_token(stale, web_agent)
+        st_rm, _, _ = self._req(
+            "POST", f"/api/v1/agents/{web_agent}/revoke", {"reason": "test"},
+            headers={"Cookie": pk_cookie, "X-CSRF-Token": pk_csrf},
+        )
+        self.assertEqual(st_rm, 200)
+        st_after, _, _ = self._req(
+            "POST", "/api/mcp", {"jsonrpc": "2.0", "id": 10, "method": "tools/list"},
+            headers={"Authorization": f"Bearer {tok_again}"},
+        )
+        self.assertEqual(st_after, 401)
+
     def test_gcs_durable_storage_generation_fencing_and_backups(self) -> None:
         fake_gcs: dict[str, tuple[int, bytes]] = {}
 
