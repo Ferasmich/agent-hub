@@ -8,7 +8,7 @@
     chatgpt: "#13804A", gemini: "#1A6EDB",
   };
   const EXTRA_COLOURS = ["#7C3AED", "#B45309", "#0369A1", "#BE185D", "#4D7C0F"];
-  const DONE = new Set(["completed", "cancelled", "failed"]);
+  const DONE = new Set(["completed", "cancelled", "failed", "rejected"]);
   const APPROVALS = [
     ["deploy", "Deploying to production"], ["github", "Posting to GitHub"], ["paid", "Creating paid resources"],
     ["delete", "Deleting files or data"], ["secrets", "Using passwords or keys"],
@@ -398,10 +398,23 @@
       ${saved ? `<div class="saved">${icon.check}<span>Local copy: ${esc(saved)}</span></div>` : ""}
       <span class="more">${expanded ? "Show less" : "Show full text"}</span></button>`;
   }
+  // Owner decisions on the current instruction: approve or reject one that waits for an OK, cancel any other.
+  function instructionActions(t) {
+    if (state.confirmCancel === t.id) {
+      return `<div class="chips actions"><b>Cancel “${esc(t.title)}”?</b>
+        <button class="btn btn-secondary" type="button" data-cancel-keep>Keep it</button>
+        <button class="btn btn-danger" type="button" data-cancel-confirm="${esc(t.id)}">Cancel instruction</button></div>`;
+    }
+    const approve = t.status === "pending_approval"
+      ? `<button class="btn btn-primary" type="button" data-approve="${esc(t.id)}">Approve</button>
+         <button class="btn btn-secondary" type="button" data-reject="${esc(t.id)}">Reject</button>`
+      : `<button class="btn btn-danger-outline" type="button" data-cancel="${esc(t.id)}">Cancel instruction…</button>`;
+    return `<div class="chips actions">${approve}</div>`;
+  }
   function badgeFor(status) {
     const map = {
       queued: ["Waiting", "tone-blue"], pending_approval: ["Needs your OK", "tone-amber"], claimed: ["Starting", "tone-green"],
-      running: ["Working", "tone-green"], completed: ["Done", "tone-blue"], failed: ["Failed", "tone-red"], cancelled: ["Cancelled", "tone-grey"],
+      running: ["Working", "tone-green"], completed: ["Done", "tone-blue"], failed: ["Failed", "tone-red"], cancelled: ["Cancelled", "tone-grey"], rejected: ["Rejected", "tone-grey"],
       blocked: ["Blocked", "tone-red"], paused: ["Paused", "tone-amber"], waiting_for_permission: ["Needs permission", "tone-amber"],
       waiting_for_usage: ["Waiting for usage", "tone-amber"], partial: ["Partial", "tone-amber"], interrupted: ["Interrupted", "tone-red"],
       retrying: ["Retrying", "tone-amber"],
@@ -461,7 +474,8 @@
         <button role="tab" type="button" data-tab="instructions" aria-selected="${state.tab !== "reports"}">Instructions</button>
         <button role="tab" type="button" data-tab="reports" aria-selected="${state.tab === "reports"}">Reports</button></div>
       <div class="section-label">${state.tab === "reports" ? "Latest report" : "Current instruction"}</div>
-      <div class="glass current ${current ? "has" : ""}" data-c="${a.colour}">${current ? itemHtml("cur", current) : `<div class="empty">${esc(empty)}</div>`}</div>
+      <div class="glass current ${current ? "has" : ""}" data-c="${a.colour}">${current ? itemHtml("cur", current) : `<div class="empty">${esc(empty)}</div>`}
+        ${state.tab !== "reports" && cur ? instructionActions(cur) : ""}</div>
       <div class="section-label">${state.tab === "reports" ? "Previous reports" : "Previous instructions"}</div>
       <div class="glass list">${previous.length ? previous.map((p, i) => itemHtml(`p${i}`, p)).join("") : '<div class="empty">Nothing yet.</div>'}</div>`;
   }
@@ -569,6 +583,22 @@
           await refresh();
         }, stopped ? `${a.label} resumed` : `${a.label} stopped`);
       };
+    });
+    view.querySelectorAll("[data-approve], [data-reject]").forEach((el) => {
+      const ok = el.hasAttribute("data-approve");
+      el.onclick = () => act(el, ok ? "Approving…" : "Rejecting…", async () => {
+        await api("POST", `/api/v1/assignments/${encodeURIComponent(el.dataset.approve || el.dataset.reject)}/approve`, { approved: ok });
+        await refresh();
+      }, ok ? "Approved. The agent starts at its next check." : "Rejected");
+    });
+    view.querySelectorAll("[data-cancel]").forEach((el) => { el.onclick = () => { state.confirmCancel = el.dataset.cancel; render(); }; });
+    view.querySelectorAll("[data-cancel-keep]").forEach((el) => { el.onclick = () => { state.confirmCancel = null; render(); }; });
+    view.querySelectorAll("[data-cancel-confirm]").forEach((el) => {
+      el.onclick = () => act(el, "Cancelling…", async () => {
+        await api("POST", `/api/v1/assignments/${encodeURIComponent(el.dataset.cancelConfirm)}/cancel`, { reason: "Cancelled by the owner" });
+        state.confirmCancel = null;
+        await refresh();
+      }, "Instruction cancelled");
     });
     view.querySelectorAll("[data-tab]").forEach((el) => { el.onclick = () => { state.tab = el.dataset.tab; state.open = null; render(); }; });
     view.querySelectorAll("[data-toggle]").forEach((el) => { el.onclick = () => { state.open = state.open === el.dataset.toggle ? null : el.dataset.toggle; render(); }; });
