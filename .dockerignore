@@ -1,0 +1,12 @@
+.git
+.gitignore
+.env
+.env.*
+.hub_state
+data
+docs
+tests
+integrations
+**/__pycache__
+*.pyc
+.DS_Store

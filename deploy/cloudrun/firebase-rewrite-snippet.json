@@ -1,0 +1,26 @@
+{
+  "instructions": "Add these rewrites before the catch-all '**' rewrite in the website's firebase.json. Other routes of the website are untouched.",
+  "rewrites_to_prepend": [
+    {
+      "source": "/agenthub{,/**}",
+      "run": {
+        "serviceId": "feravyx-agenthub",
+        "region": "europe-west9"
+      }
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/agenthub{,/**}",
+      "run": {
+        "serviceId": "feravyx-agenthub",
+        "region": "europe-west9"
+      }
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server/agenthub{,/**}",
+      "run": {
+        "serviceId": "feravyx-agenthub",
+        "region": "europe-west9"
+      }
+    }
+  ]
+}

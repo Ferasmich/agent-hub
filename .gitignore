@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Local runtime state & secrets (never commit)
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-wal
+*.db-shm
+uploads/
+logs/
+.hub_state/
+worker_secrets*.json
+
+# OS / Editor
+.DS_Store
+.vscode/
+.claude/
+.idea/

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FERAVYX Planner (restricted)</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="blobs" aria-hidden="true"><span class="b1"></span><span class="b2"></span><span class="b3"></span><span class="b4"></span></div>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">F</div>
+        <div>
+          <div class="brand-name">FERAVYX Planner</div>
+          <div class="brand-sub">Restricted · no owner privileges</div>
+        </div>
+      </div>
+      <div id="planner-bar" class="row hidden">
+        <span id="planner-display" class="meta"></span>
+        <button id="btn-planner-refresh" class="btn btn-secondary" type="button">Refresh</button>
+        <button id="btn-planner-forget" class="btn btn-danger" type="button">Forget token</button>
+      </div>
+    </header>
+
+    <main class="view stack">
+      <div id="planner-flash" class="glass banner hidden" role="status"></div>
+
+      <section id="planner-login" class="glass card stack">
+        <h2>Planner sign-in</h2>
+        <p class="help">
+          Paste the restricted planner token issued by the owner (<code>provision-chatgpt-identity</code>).
+          The token is kept in memory only and sent as a Bearer header; no cookie is created.
+          Planner identities can create assignments and notifications in their own projects.
+          They cannot approve, execute, claim, report, change usage policies or manage tokens.
+        </p>
+        <form id="planner-login-form" method="post" action="javascript:void(0)" class="stack" autocomplete="off">
+          <label class="lbl">Planner token
+            <input class="field" type="password" id="planner-token" required autocomplete="off" spellcheck="false" />
+          </label>
+          <button class="btn btn-dark" type="submit">Use token</button>
+          <p id="planner-error" class="alert hidden"></p>
+        </form>
+      </section>
+
+      <section id="planner-main" class="stack hidden">
+        <section class="glass card stack">
+          <h2>Create assignment</h2>
+          <form id="planner-assign-form" class="stack">
+            <label class="lbl">Project <select class="field" id="pl-project" required></select></label>
+            <label class="lbl">Target agent <select class="field" id="pl-agent" required></select></label>
+            <label class="lbl">Title <input class="field" type="text" id="pl-title" required maxlength="200" /></label>
+            <label class="lbl">Instructions (Markdown)
+              <textarea class="field" id="pl-prompt" rows="8" required></textarea>
+            </label>
+            <label class="lbl">Priority <input class="field" type="number" id="pl-priority" min="1" max="100" value="50" /></label>
+            <button class="btn btn-dark" type="submit">Submit assignment</button>
+          </form>
+        </section>
+
+        <section class="glass card stack">
+          <h2>Assignments in my projects</h2>
+          <div id="pl-assignments" class="list"></div>
+        </section>
+
+        <section class="glass card stack">
+          <h2>Reports (untrusted data)</h2>
+          <div id="pl-reports" class="list"></div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script src="./planner.js"></script>
+</body>
+</html>

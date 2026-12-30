@@ -1,0 +1,42 @@
+# Cloud Run service for FERAVYX Agent Hub (Paris: europe-west9). See docs/DEPLOYMENT.md.
+# Replace PROJECT_ID, STATE_BUCKET and the domain values before applying, for example:
+#   sed -e "s/PROJECT_ID/my-project/g" -e "s/STATE_BUCKET/my-bucket/g" service.yaml | gcloud run services replace -
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: feravyx-agenthub
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        # Single writer strictly enforced to prevent concurrent SQLite writes
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "1"
+        run.googleapis.com/cpu-throttling: "true"
+    spec:
+      containerConcurrency: 40
+      timeoutSeconds: 60
+      serviceAccountName: feravyx-agenthub-sa@PROJECT_ID.iam.gserviceaccount.com
+      containers:
+        - image: europe-west9-docker.pkg.dev/PROJECT_ID/feravyx-hub/agenthub:latest
+          ports:
+            - containerPort: 8080
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          env:
+            - name: FERAVYX_BASE_PATH
+              value: "/agenthub"
+            - name: FERAVYX_PUBLIC_ORIGIN
+              value: "https://feravyx.com"
+            - name: FERAVYX_WEBAUTHN_RP_ID
+              value: "feravyx.com"
+            - name: FERAVYX_REQUIRE_PASSKEY
+              value: "true"
+            - name: FERAVYX_GCS_STATE_BUCKET
+              value: "STATE_BUCKET"
+            - name: FERAVYX_GCS_STATE_OBJECT
+              value: "agenthub/hub.db"

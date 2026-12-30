@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "feravyx-agent-hub"
+version = "0.1.0"
+description = "FERAVYX Agent Hub: one desk where AI coding agents receive instructions and send back reports"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+# The only dependency: passkey (WebAuthn) signature verification. Everything else is the standard library.
+dependencies = ["cryptography>=43,<52"]
+
+[project.scripts]
+feravyx-hub = "feravyx_hub.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.11"
+typeCheckingMode = "standard"
+reportMissingModuleSource = "warning"

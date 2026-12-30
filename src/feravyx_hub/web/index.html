@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <title>FERAVYX Agent Hub</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235E5CE6'/%3E%3Cstop offset='1' stop-color='%23D7264F'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='white' font-family='system-ui' font-size='18' font-weight='700'%3EF%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="blobs" aria-hidden="true"><span class="b1"></span><span class="b2"></span><span class="b3"></span><span class="b4"></span></div>
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+  <!-- Home: what the project is, next to the owner's sign-in -->
+  <main id="auth-view" class="landing hidden">
+    <section class="intro" aria-labelledby="intro-title">
+      <div class="brand"><div class="logo">F</div><div class="brand-name grow">FERAVYX Agent Hub</div>
+        <button id="btn-jump-signin" class="btn btn-secondary jump" type="button">Sign in</button></div>
+      <h1 id="intro-title">One desk for a team of AI agents.</h1>
+      <p class="lead">The Hub hands work to AI coding agents, waits for their reports and keeps every step on record, so nobody has to copy text from one chat window into another.</p>
+
+      <div class="glass card steps">
+        <h2>How it works</h2>
+        <ol>
+          <li><b>Write one instruction.</b> The owner, or the agent responsible for a project, assigns a task to an agent.</li>
+          <li><b>The agent picks it up.</b> Each agent checks the Hub from its own desktop app every few minutes and works in its project folder.</li>
+          <li><b>The report comes back.</b> The agent sends its report to the Hub; the responsible agent reads it and writes the next step.</li>
+        </ol>
+      </div>
+
+      <div class="facts">
+        <div class="glass card fact">
+          <h3>Agents</h3>
+          <p>Claude, Codex, Antigravity and ChatGPT connect through MCP: a small connector on the Mac for desktop apps, and OAuth for ChatGPT.</p>
+        </div>
+        <div class="glass card fact">
+          <h3>Projects</h3>
+          <p>Each project has a team, a responsible agent, the owner's rules, a work order and a list of actions that need the owner's approval.</p>
+        </div>
+        <div class="glass card fact">
+          <h3>Security</h3>
+          <p>Passkey sign-in, short-lived checks for permanent actions, scoped agent tokens, secret scanning and a tamper-evident audit log.</p>
+        </div>
+        <div class="glass card fact">
+          <h3>Built with</h3>
+          <p>Python standard library and SQLite, on Google Cloud Run in Paris. No framework, no build step, no tracking or third-party scripts.</p>
+        </div>
+      </div>
+      <p class="note">A personal project by Feras. Agents only act inside folders the owner approves.</p>
+    </section>
+
+    <section class="glass auth-card" aria-labelledby="signin-title">
+      <div class="logo logo-lg">F</div>
+      <h2 id="signin-title">Owner sign-in</h2>
+      <p id="auth-sub" class="sub">Sign in with your passkey. You stay signed in for 7 days.</p>
+      <div id="auth-error" class="alert hidden" role="alert"></div>
+      <div id="setup-panel" class="stack hidden">
+        <p class="help">First-time setup: add a passkey on this device. On a public Hub, enter the one-time setup code that was configured for this deployment.</p>
+        <label class="lbl">One-time setup code<input class="field" id="setup-token" autocomplete="off" /></label>
+        <button id="btn-setup-passkey" class="btn btn-dark btn-block" type="button">Add a passkey on this device</button>
+      </div>
+      <button id="btn-passkey-signin" class="btn btn-dark btn-block" type="button">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M3 20c0-3.3 2.7-6 6-6 1.4 0 2.7.5 3.7 1.3"/><circle cx="18" cy="15" r="2.5"/><path d="M18 17.5V22M18 20h2"/></svg>
+        <span>Sign in with Passkey</span>
+      </button>
+
+      <details class="disclosure">
+        <summary>Use a recovery code</summary>
+        <form id="recovery-form" method="post" action="javascript:void(0)" class="stack">
+          <p class="help">Lost your passkey? Your username, password and one recovery code let you add a new passkey.</p>
+          <label class="lbl">Username<input class="field" id="rc-username" autocomplete="username" placeholder="Username" required /></label>
+          <label class="lbl">Password<input class="field" id="rc-password" type="password" autocomplete="current-password" required /></label>
+          <label class="lbl">Recovery code<input class="field" id="rc-code" autocomplete="one-time-code" required /></label>
+          <button id="btn-recovery" class="btn btn-secondary btn-block" type="submit">Add a new passkey</button>
+        </form>
+      </details>
+
+      <details id="password-signin" class="disclosure">
+        <summary id="password-summary">First-time setup with a password</summary>
+        <form id="login-form" method="post" action="javascript:void(0)" class="stack">
+          <label class="lbl">Username<input class="field" id="login-username" name="username" autocomplete="username" placeholder="Username" required /></label>
+          <label class="lbl">Password<input class="field" id="login-password" name="password" type="password" autocomplete="current-password" required /></label>
+          <button id="btn-password-login" class="btn btn-secondary btn-block" type="submit">Continue</button>
+        </form>
+      </details>
+    </section>
+  </main>
+
+  <div id="app-shell" class="app hidden">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">F</div>
+        <div>
+          <div class="brand-name">FERAVYX Agent Hub</div>
+          <div id="summary-line" class="brand-sub">Loading…</div>
+        </div>
+      </div>
+      <button id="btn-hub-settings" class="glass icon-btn" type="button" aria-label="Hub settings">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </header>
+
+    <div id="paused-banner" class="glass banner hidden" role="status"></div>
+    <div id="attention-banner" class="glass banner attention hidden" role="status"></div>
+
+    <main id="view" class="view"></main>
+  </div>
+
+  <div id="sheet-backdrop" class="sheet-backdrop hidden">
+    <section id="sheet" class="glass sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="sheet-head">
+        <h2 id="sheet-title"></h2>
+        <button id="btn-sheet-close" class="icon-btn round" type="button" aria-label="Close">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div id="sheet-body" class="stack"></div>
+    </section>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
