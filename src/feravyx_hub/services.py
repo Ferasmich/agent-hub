@@ -1595,6 +1595,8 @@ class HubService:
         if not actor.is_owner:
             raise HubError("Only the owner can rotate agent tokens.", status_code=403, code="forbidden")
         self.assert_passkey_step_up(actor)
+        # A new key is a new credential: it needs a passkey check from the last five minutes.
+        self._require_recent_passkey(actor, 300, "Confirm with your passkey to create a new key.")
         ttl_days = token_ttl_days if token_ttl_days is not None else self.config.default_agent_token_ttl_days
         if ttl_days <= 0:
             raise HubError("token_ttl_days must be positive.")
@@ -4262,9 +4264,9 @@ class HubService:
 
         if state == "offline":
             next_action = (
-                f"Worker not connected: {len(waiting)} task(s) cannot start until the worker for this agent is running."
+                f"Not connected yet: {len(waiting)} instruction(s) wait until its desktop app checks in."
                 if waiting
-                else "Worker not connected. Start it when this agent should take work."
+                else "Not connected yet. It connects through the FERAVYX connector in its desktop app and checks in every few minutes."
             )
         elif state == "running":
             next_action = f"Running; the Hub waits for the report (lease until {(active or {}).get('claim_lease_expires_at') or 'n/a'})."

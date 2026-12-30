@@ -258,6 +258,11 @@
   }
   const isEditing = () => routeParts()[0] === "project" || !$("sheet-backdrop").classList.contains("hidden");
 
+  // Plain names for how each agent works (the internal adapter names end in _cli, which is misleading).
+  const APP_NAMES = {
+    claude_cli: "Claude desktop app", codex_cli: "Codex in the ChatGPT desktop app", antigravity_cli: "Antigravity desktop app",
+    gemini_cli: "Gemini", mcp_oauth_client: "ChatGPT connector", planner_interface: "ChatGPT", simulated: "Test agent",
+  };
   function agents() {
     const st = state.status || {};
     const mon = new Map((st.agent_monitor || []).map((m) => [m.agent_id, m]));
@@ -269,11 +274,17 @@
       const colour = PALETTE[a.name] || EXTRA_COLOURS[extra++ % EXTRA_COLOURS.length];
       const known = { antigravity: "A", claude_01: "C1", claude_02: "C2", codex: "Cx", chatgpt: "G", gemini: "Ge" };
       const initials = known[a.name] || label.replace(/[^A-Za-z0-9]/g, "").slice(0, 2);
-      return { ...a, m, label, colour, initials, app: meta.app || a.adapter_type, account: meta.account || "", planner: meta.role === "planner" || m.role === "planner" };
+      return { ...a, m, label, colour, initials, app: meta.app || APP_NAMES[a.adapter_type] || a.adapter_type, account: meta.account || "", planner: meta.role === "planner" || m.role === "planner" };
     });
   }
   const agentById = (id) => agents().find((a) => a.id === id);
-  const agentName = (id) => { const a = agentById(id); return a ? a.label : (id && id.startsWith("own_") ? "You" : id || "—"); };
+  const agentName = (id) => {
+    const a = agentById(id);
+    if (a) return a.label;
+    if (id && id.startsWith("own_")) return "You";
+    const gone = ((state.status || {}).agents || []).find((x) => x.id === id);
+    return gone ? `${gone.display_name || gone.name} (removed)` : (id ? "A removed agent" : "\u2014");
+  };
   const projectById = (id) => state.projects.find((p) => p.id === id);
   const isStopped = (a) => Boolean(((state.status || {}).controls || {})[`agent:${a.id}:paused`]?.active) || a.status === "paused";
   const globalPaused = () => Boolean(((state.status || {}).controls || {})["global:paused"]?.active);
@@ -737,7 +748,6 @@
     openSheet(`${a.label} settings`, `
       ${kv("App", a.app)}
       ${a.account ? kv("Account", a.account) : ""}
-      ${kv("Runs as", a.adapter_type)}
       ${kv("Connection", m.connection === "offline" || !m.connection ? "Not connected" : `Connected${m.heartbeat_age_seconds != null ? ` \u00b7 seen ${m.heartbeat_age_seconds}s ago` : ""}`)}
       ${kv("Starts automatically", a.disabled ? "No (not allowed)" : isStopped(a) ? "No (stopped)" : "Yes")}
       ${kv("Projects", projects.map((p) => p.name).join(", ") || "None")}
@@ -745,9 +755,34 @@
       ${kv("Local copies", `~/FERAVYX/${a.name}/`)}
       ${kv("Access key expires", a.token_expires_at ? new Date(a.token_expires_at).toLocaleDateString() : "\u2014")}
       <p class="help">${esc(m.next_action || "")}</p>
+      ${a.adapter_type === "mcp_oauth_client" || a.planner ? "" : `<div id="agent-connect" class="stack mt">
+        <button class="btn btn-secondary self-start" type="button" id="btn-agent-connect">Connect a desktop app\u2026</button></div>`}
       <div id="agent-remove" class="stack mt">
         <button class="btn btn-danger-outline self-start" type="button" id="btn-agent-remove">Remove ${esc(a.label)}…</button>
       </div>`, (b) => {
+      const connectBtn = b.querySelector("#btn-agent-connect");
+      if (connectBtn) connectBtn.onclick = () => {
+        b.querySelector("#agent-connect").innerHTML = `<p class="help">This makes a new access key for ${esc(a.label)} and downloads it as a small file.
+          The old key stops working at once. Tell Claude_02 the file is in Downloads; it moves it to a private folder and connects the app.
+          Anyone with the file can act as ${esc(a.label)}, so do not share it.</p>
+          <div class="chips"><button class="btn btn-secondary" type="button" id="btn-connect-keep">Not now</button>
+          <button class="btn btn-primary" type="button" id="btn-connect-go">Create key and download</button></div>`;
+        b.querySelector("#btn-connect-keep").onclick = () => openAgentSettings(a);
+        const goBtn = b.querySelector("#btn-connect-go");
+        goBtn.onclick = () => act(goBtn, "Creating\u2026", async () => {
+          const res = await api("POST", `/api/v1/agents/${encodeURIComponent(a.id)}/rotate-token`, {});
+          const identity = { hub_url: window.location.origin + BASE, agent_id: a.id, agent_name: a.name, token: res.agent_token };
+          const url = URL.createObjectURL(new Blob([JSON.stringify(identity, null, 2)], { type: "application/json" }));
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = `feravyx-agent-${a.name}.json`;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          b.querySelector("#agent-connect").innerHTML = `<p class="help">Downloaded <b>feravyx-agent-${esc(a.name)}.json</b> to your Downloads folder.</p>`;
+        }, "Key created");
+      };
       b.querySelector("#btn-agent-remove").onclick = () => {
         b.querySelector("#agent-remove").innerHTML = `<p class="help">${esc(a.label)} loses access at once and disappears from this list. Its past instructions and reports are kept. To use it again, connect it again.</p>
           <div class="chips"><button class="btn btn-secondary" type="button" id="btn-agent-keep">Keep it</button><button class="btn btn-danger" type="button" id="btn-agent-remove-confirm">Remove</button></div>`;
