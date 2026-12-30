@@ -43,7 +43,7 @@ python3 -m feravyx_hub.cli agent-mcp --identity-file ~/.config/feravyx/agent-cod
 - **Antigravity:** add it under `mcpServers` in `~/.gemini/antigravity/mcp_config.json` (the app) and, for
   the `agy` command line, with `agy mcp add`.
 
-If the Hub is not installed as a package, add `"env": {"PYTHONPATH": "/path/to/feravyx-agent-hub/src"}`.
+If the Hub is not installed as a package, add `"env": {"PYTHONPATH": "/path/to/agent-hub/src"}`.
 Restart the app fully after changing its configuration.
 
 ## 3. Ask it to check on a schedule
