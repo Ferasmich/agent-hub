@@ -192,6 +192,21 @@ class NoCloudUploadForAnonymousTrafficTests(_ServerCase):
         self.assertEqual(uploads, [])
 
 
+class NoUploadWithoutChangeTests(unittest.TestCase):
+    def test_write_without_changes_does_not_upload(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            svc = HubService(HubConfig(data_dir=Path(tmp)))
+            uploads: list[Any] = []
+            svc.db.on_commit = uploads.append
+            with svc.db.write_tx() as conn:
+                conn.execute("UPDATE agents SET status = 'offline' WHERE id = 'no-such-agent'")
+            svc._reap_stale_agents()  # what every status check runs; nothing is stale here
+            self.assertEqual(uploads, [])
+            self.assertFalse(any(Path(tmp).rglob("*.precommit")))
+            svc.bootstrap_owner("feras", "StrongPass123!", "Feras")
+            self.assertGreaterEqual(len(uploads), 1)  # a real change still uploads
+
+
 class PublicAuthRateLimitTests(_ServerCase):
     def test_sign_in_attempts_are_capped_per_minute(self) -> None:
         self.app.public_auth_limits["password"] = SlidingWindowLimiter(limit=3, window_seconds=60)

@@ -640,9 +640,12 @@ class Database:
             self._snapshot_to(precommit_path)
             conn = self.connect()
             committed = False
+            changed = False
             try:
                 conn.execute("BEGIN IMMEDIATE")
+                before = conn.total_changes
                 yield conn
+                changed = conn.total_changes != before
                 conn.execute("COMMIT")
                 committed = True
             except Exception:
@@ -657,7 +660,9 @@ class Database:
                     except OSError:
                         pass
 
-            if committed and self.on_commit is not None:
+            # Nothing changed (for example a status check that found nothing stale): skip the cloud upload,
+            # which is slow and rate-limited per object.
+            if committed and changed and self.on_commit is not None:
                 try:
                     self.on_commit(self.db_path)
                 except Exception:
@@ -682,3 +687,8 @@ class Database:
                             precommit_path.unlink()
                         except OSError:
                             pass
+            elif precommit_path.exists():
+                try:
+                    precommit_path.unlink()
+                except OSError:
+                    pass
