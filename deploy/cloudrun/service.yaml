@@ -1,6 +1,6 @@
 # Cloud Run service for FERAVYX Agent Hub (Paris: europe-west9). See docs/DEPLOYMENT.md.
 # Replace PROJECT_ID, STATE_BUCKET and the domain values before applying, for example:
-#   sed -e "s/PROJECT_ID/my-project/g" -e "s/STATE_BUCKET/my-bucket/g" service.yaml | gcloud run services replace -
+#   sed -e "s/PROJECT_ID/my-project/g" -e "s/\"STATE_BUCKET\"/\"my-bucket\"/g" service.yaml | gcloud run services replace -
 apiVersion: serving.knative.dev/v1
 kind: Service
 metadata:
